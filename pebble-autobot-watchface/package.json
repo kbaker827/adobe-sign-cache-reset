@@ -2,17 +2,34 @@
   "name": "autobot-watchface",
   "author": "you",
   "version": "1.0.0",
-  "keywords": ["pebble-app", "watchface"],
+  "keywords": [
+    "pebble-app",
+    "watchface"
+  ],
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Red Vanguard",
+    "displayName": "Autobot",
     "uuid": "6f1c2b9e-4d3a-4e8b-9a71-2c5d8e0f4b13",
     "sdkVersion": "3",
     "enableMultiJS": false,
-    "targetPlatforms": ["emery"],
-    "watchapp": { "watchface": true },
+    "targetPlatforms": [
+      "emery"
+    ],
+    "watchapp": {
+      "watchface": true
+    },
     "messageKeys": [],
-    "resources": { "media": [] }
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "IMAGE_EMBLEM",
+          "file": "images/emblem.png",
+          "memoryFormat": "1BitPalette",
+          "spaceOptimization": "storage"
+        }
+      ]
+    }
   }
 }
