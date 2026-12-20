@@ -2,9 +2,17 @@ var Clay = require('pebble-clay');
 var clayConfig = require('./config');
 var formatObservation = require('./weather').formatObservation;
 new Clay(clayConfig);
+var localSettings = require('./local-settings');
 
+// Settings page values win; anything left blank there falls back to local-settings.js
 function getSettings() {
-  try { return JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) { return {}; }
+  var clay = {};
+  try { clay = JSON.parse(localStorage.getItem('clay-settings')) || {}; } catch (e) {}
+  return {
+    STATION_ID: clay.STATION_ID || localSettings.STATION_ID,
+    API_TOKEN: clay.API_TOKEN || localSettings.API_TOKEN,
+    UNITS: clay.UNITS || localSettings.UNITS
+  };
 }
 
 function fetchWeather() {

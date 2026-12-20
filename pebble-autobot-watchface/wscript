@@ -1,4 +1,5 @@
 import os.path
+import shutil
 
 top = '.'
 out = 'build'
@@ -14,6 +15,10 @@ def configure(ctx):
 
 def build(ctx):
     ctx.load('pebble_sdk')
+    # Local, git-ignored settings file for your Tempest token
+    local = 'src/pkjs/local-settings.js'
+    if not os.path.exists(local):
+        shutil.copy('src/pkjs/local-settings.example.js', local)
     build_worker = os.path.exists('worker_src')
     binaries = []
     cached_env = ctx.env
