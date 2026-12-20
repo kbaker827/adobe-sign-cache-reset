@@ -6,7 +6,7 @@
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Autobot",
+    "displayName": "Red Vanguard",
     "uuid": "6f1c2b9e-4d3a-4e8b-9a71-2c5d8e0f4b13",
     "sdkVersion": "3",
     "enableMultiJS": false,

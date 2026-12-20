@@ -1,5 +1,5 @@
-// Autobot watchface for Pebble Time 2 (emery, 200x228 color)
-// Original robot-hero emblem + time, date, battery, Bluetooth status.
+// Red Vanguard watchface for Pebble Time 2 (emery, 200x228 color)
+// Original angular robot emblem + time, date, battery, Bluetooth status.
 #include <pebble.h>
 
 #define EMBLEM_TOP 12
@@ -11,54 +11,45 @@ static char s_date[16];
 static int s_battery = 100;
 static bool s_connected = true;
 
-// ---- Emblem shapes (x centred on 0, y from 0 to ~100) ----
-static GPoint s_helmet_pts[] = {{-30, 8}, {30, 8}, {38, 26}, {36, 72}, {20, 96}, {-20, 96}, {-36, 72}, {-38, 26}};
-static GPoint s_fin_l_pts[]  = {{-48, 18}, {-38, 30}, {-38, 64}, {-46, 58}};
-static GPoint s_fin_r_pts[]  = {{48, 18}, {38, 30}, {38, 64}, {46, 58}};
-static GPoint s_crest_pts[]  = {{-7, 0}, {7, 0}, {4, 32}, {-4, 32}};
-static GPoint s_visor_pts[]  = {{-30, 38}, {-4, 38}, {-4, 50}, {-26, 50}};
-static GPoint s_visor2_pts[] = {{30, 38}, {4, 38}, {4, 50}, {26, 50}};
-static GPoint s_face_pts[]   = {{-18, 58}, {18, 58}, {14, 88}, {-14, 88}};
+// ---- Emblem: angular robot face (x centred on 0, y from 0 to 100) ----
+typedef enum { C_MAIN, C_METAL, C_DARK, C_EYES, C_BLACK } ShapeColor;
 
-#define PATH_INFO(pts) {.num_points = ARRAY_LENGTH(pts), .points = pts}
-static const GPathInfo HELMET = PATH_INFO(s_helmet_pts);
-static const GPathInfo FIN_L  = PATH_INFO(s_fin_l_pts);
-static const GPathInfo FIN_R  = PATH_INFO(s_fin_r_pts);
-static const GPathInfo CREST  = PATH_INFO(s_crest_pts);
-static const GPathInfo VISOR  = PATH_INFO(s_visor_pts);
-static const GPathInfo VISOR2 = PATH_INFO(s_visor2_pts);
-static const GPathInfo FACE   = PATH_INFO(s_face_pts);
+static GPoint s_ear_l[]  = {{-54, 4}, {-34, 28}, {-34, 58}, {-42, 40}};
+static GPoint s_ear_r[]  = {{54, 4}, {34, 28}, {34, 58}, {42, 40}};
+static GPoint s_head[]   = {{-22, 4}, {22, 4}, {36, 22}, {36, 58}, {24, 78}, {-24, 78}, {-36, 58}, {-36, 22}};
+static GPoint s_gem[]    = {{0, 10}, {6, 17}, {0, 24}, {-6, 17}};
+static GPoint s_brow[]   = {{-32, 26}, {0, 34}, {32, 26}, {32, 32}, {0, 40}, {-32, 32}};
+static GPoint s_visor[]  = {{-30, 38}, {0, 46}, {30, 38}, {28, 46}, {0, 56}, {-28, 46}};
+static GPoint s_jaw[]    = {{-26, 64}, {26, 64}, {16, 90}, {0, 100}, {-16, 90}};
+static GPoint s_vent_l[] = {{-17, 70}, {-5, 70}, {-7, 86}};
+static GPoint s_vent_r[] = {{17, 70}, {5, 70}, {7, 86}};
 
-static GPath *s_helmet, *s_fin_l, *s_fin_r, *s_crest, *s_visor, *s_visor2, *s_face;
+#define SHAPE(pts, col) {{.num_points = ARRAY_LENGTH(pts), .points = pts}, col}
+static struct { GPathInfo info; ShapeColor color; } SHAPES[] = {
+  SHAPE(s_ear_l, C_METAL), SHAPE(s_ear_r, C_METAL), SHAPE(s_head, C_MAIN),
+  SHAPE(s_gem, C_METAL),   SHAPE(s_brow, C_DARK),   SHAPE(s_visor, C_EYES),
+  SHAPE(s_jaw, C_METAL),   SHAPE(s_vent_l, C_BLACK), SHAPE(s_vent_r, C_BLACK),
+};
+#define NUM_SHAPES ARRAY_LENGTH(SHAPES)
+static GPath *s_paths[NUM_SHAPES];
 
-static void fill_path(GContext *ctx, GPath *path, GColor color) {
-  graphics_context_set_fill_color(ctx, color);
-  gpath_draw_filled(ctx, path);
+static GColor shape_color(ShapeColor c) {
+  // Emblem goes grey (eyes off) when the phone disconnects
+  switch (c) {
+    case C_MAIN:  return s_connected ? GColorRed : GColorDarkGray;
+    case C_METAL: return s_connected ? GColorLightGray : GColorDarkGray;
+    case C_DARK:  return s_connected ? GColorDarkCandyAppleRed : GColorBlack;
+    case C_EYES:  return s_connected ? GColorCyan : GColorBlack;
+    default:      return GColorBlack;
+  }
 }
 
 static void draw_emblem(GContext *ctx, GRect bounds) {
   GPoint origin = GPoint(bounds.size.w / 2, EMBLEM_TOP);
-  GPath *all[] = {s_helmet, s_fin_l, s_fin_r, s_crest, s_visor, s_visor2, s_face};
-  for (unsigned i = 0; i < ARRAY_LENGTH(all); i++) gpath_move_to(all[i], origin);
-
-  // Emblem goes grey when the phone disconnects
-  GColor main  = s_connected ? GColorRed : GColorDarkGray;
-  GColor metal = s_connected ? GColorLightGray : GColorDarkGray;
-  GColor eyes  = s_connected ? GColorCyan : GColorBlack;
-
-  fill_path(ctx, s_fin_l, metal);
-  fill_path(ctx, s_fin_r, metal);
-  fill_path(ctx, s_helmet, main);
-  fill_path(ctx, s_crest, metal);
-  fill_path(ctx, s_visor, eyes);
-  fill_path(ctx, s_visor2, eyes);
-  fill_path(ctx, s_face, metal);
-
-  // Mouth grill
-  graphics_context_set_stroke_color(ctx, GColorBlack);
-  graphics_context_set_stroke_width(ctx, 3);
-  for (int x = -8; x <= 8; x += 8) {
-    graphics_draw_line(ctx, GPoint(origin.x + x, origin.y + 66), GPoint(origin.x + x, origin.y + 82));
+  for (unsigned i = 0; i < NUM_SHAPES; i++) {
+    gpath_move_to(s_paths[i], origin);
+    graphics_context_set_fill_color(ctx, shape_color(SHAPES[i].color));
+    gpath_draw_filled(ctx, s_paths[i]);
   }
 }
 
@@ -126,13 +117,7 @@ static void window_load(Window *window) {
 static void window_unload(Window *window) { layer_destroy(s_canvas); }
 
 static void init(void) {
-  s_helmet = gpath_create(&HELMET);
-  s_fin_l  = gpath_create(&FIN_L);
-  s_fin_r  = gpath_create(&FIN_R);
-  s_crest  = gpath_create(&CREST);
-  s_visor  = gpath_create(&VISOR);
-  s_visor2 = gpath_create(&VISOR2);
-  s_face   = gpath_create(&FACE);
+  for (unsigned i = 0; i < NUM_SHAPES; i++) s_paths[i] = gpath_create(&SHAPES[i].info);
 
   s_window = window_create();
   window_set_background_color(s_window, GColorBlack);
@@ -153,8 +138,7 @@ static void deinit(void) {
   battery_state_service_unsubscribe();
   connection_service_unsubscribe();
   window_destroy(s_window);
-  gpath_destroy(s_helmet); gpath_destroy(s_fin_l); gpath_destroy(s_fin_r);
-  gpath_destroy(s_crest); gpath_destroy(s_visor); gpath_destroy(s_visor2); gpath_destroy(s_face);
+  for (unsigned i = 0; i < NUM_SHAPES; i++) gpath_destroy(s_paths[i]);
 }
 
 int main(void) {
