@@ -1,5 +1,6 @@
 // Autobot watchface for Pebble Time 2 (emery, 200x228 color)
-// Emblem image + time, date, battery, Bluetooth status.
+// Emblem image + time, date, battery, Bluetooth status,
+// and Tempest weather (via phone) in the top-left corner.
 #include <pebble.h>
 
 #define EMBLEM_TOP 10
@@ -10,6 +11,12 @@ static char s_time[8];
 static char s_date[16];
 static int s_battery = 100;
 static bool s_connected = true;
+
+// ---- Tempest weather (strings already formatted by the phone) ----
+#define WEATHER_REFRESH_MIN 10
+static char s_temp[8] = "--";
+static char s_humidity[8] = "";
+static char s_wind[12] = "";
 
 // ---- Emblem: bitmap from resources/images/emblem.png (red on transparent) ----
 static GBitmap *s_emblem;
@@ -32,6 +39,17 @@ static void canvas_update(Layer *layer, GContext *ctx) {
   graphics_fill_rect(ctx, b, 0, GCornerNone);
 
   draw_emblem(ctx, b);
+
+  // Weather, top-left corner
+  graphics_context_set_text_color(ctx, GColorWhite);
+  graphics_draw_text(ctx, s_temp, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD),
+                     GRect(4, 0, 50, 28), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  graphics_context_set_text_color(ctx, GColorCyan);
+  graphics_draw_text(ctx, s_humidity, fonts_get_system_font(FONT_KEY_GOTHIC_18),
+                     GRect(4, 26, 50, 22), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
+  graphics_context_set_text_color(ctx, GColorLightGray);
+  graphics_draw_text(ctx, s_wind, fonts_get_system_font(FONT_KEY_GOTHIC_18),
+                     GRect(4, 46, 50, 22), GTextOverflowModeFill, GTextAlignmentLeft, NULL);
 
   // Red divider
   graphics_context_set_fill_color(ctx, GColorRed);
@@ -67,7 +85,32 @@ static void update_time(void) {
   layer_mark_dirty(s_canvas);
 }
 
-static void tick_handler(struct tm *t, TimeUnits changed) { update_time(); }
+static void request_weather(void) {
+  DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) != APP_MSG_OK) return;
+  dict_write_uint8(out, MESSAGE_KEY_REQUEST_WEATHER, 1);
+  app_message_outbox_send();
+}
+
+static void copy_tuple(DictionaryIterator *it, uint32_t key, char *dest, size_t size, uint32_t persist_key) {
+  Tuple *t = dict_find(it, key);
+  if (!t) return;
+  strncpy(dest, t->value->cstring, size - 1);
+  dest[size - 1] = '\0';
+  persist_write_string(persist_key, dest);
+}
+
+static void inbox_received(DictionaryIterator *it, void *context) {
+  copy_tuple(it, MESSAGE_KEY_TEMP, s_temp, sizeof(s_temp), 1);
+  copy_tuple(it, MESSAGE_KEY_HUMIDITY, s_humidity, sizeof(s_humidity), 2);
+  copy_tuple(it, MESSAGE_KEY_WIND, s_wind, sizeof(s_wind), 3);
+  layer_mark_dirty(s_canvas);
+}
+
+static void tick_handler(struct tm *t, TimeUnits changed) {
+  update_time();
+  if (t->tm_min % WEATHER_REFRESH_MIN == 0) request_weather();
+}
 
 static void battery_handler(BatteryChargeState state) {
   s_battery = state.charge_percent;
@@ -100,6 +143,14 @@ static void init(void) {
   s_battery = battery_state_service_peek().charge_percent;
   s_connected = connection_service_peek_pebble_app_connection();
   update_time();
+
+  // Show last known weather until fresh data arrives
+  if (persist_exists(1)) persist_read_string(1, s_temp, sizeof(s_temp));
+  if (persist_exists(2)) persist_read_string(2, s_humidity, sizeof(s_humidity));
+  if (persist_exists(3)) persist_read_string(3, s_wind, sizeof(s_wind));
+
+  app_message_register_inbox_received(inbox_received);
+  app_message_open(256, 64);  // room for settings Clay sends
 
   tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
   battery_state_service_subscribe(battery_handler);

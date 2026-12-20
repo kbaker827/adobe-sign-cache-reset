@@ -7,19 +7,29 @@
     "watchface"
   ],
   "private": true,
-  "dependencies": {},
+  "dependencies": {
+    "pebble-clay": "^1.0.4"
+  },
   "pebble": {
     "displayName": "Autobot",
     "uuid": "6f1c2b9e-4d3a-4e8b-9a71-2c5d8e0f4b13",
     "sdkVersion": "3",
-    "enableMultiJS": false,
+    "enableMultiJS": true,
     "targetPlatforms": [
       "emery"
     ],
     "watchapp": {
       "watchface": true
     },
-    "messageKeys": [],
+    "messageKeys": [
+      "TEMP",
+      "HUMIDITY",
+      "WIND",
+      "REQUEST_WEATHER",
+      "STATION_ID",
+      "API_TOKEN",
+      "UNITS"
+    ],
     "resources": {
       "media": [
         {
@@ -30,6 +40,9 @@
           "spaceOptimization": "storage"
         }
       ]
-    }
+    },
+    "capabilities": [
+      "configurable"
+    ]
   }
 }
