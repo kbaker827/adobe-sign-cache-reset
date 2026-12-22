@@ -1,5 +1,7 @@
 # Adobe Sign Cache Reset Tool - Python GUI
 
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/goofoo)
+
 **A Python GUI application to fix "Request e-signatures" issues in Adobe Acrobat.**
 
 A GUI port of the original PowerShell script, with a few extra conveniences.
